@@ -62,6 +62,10 @@ h1,h2,h3{font-family:Cinzel,serif;margin:0;line-height:1.08;text-wrap:balance}
 .ico{position:absolute;top:calc(12px + env(safe-area-inset-top));z-index:5;width:46px;height:46px;border-radius:14px;border:1px solid var(--edge);background:rgba(40,24,90,.6);cursor:pointer;display:grid;place-items:center}
 .ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #setB{right:calc(12px + env(safe-area-inset-right))}
+#tap{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:0;cursor:pointer;color:var(--ink);background:radial-gradient(60% 50% at 50% 40%,rgba(90,60,200,.35),transparent 70%),#030208;font:inherit}
+#tap b{font:900 clamp(34px,7vw,64px) Cinzel,serif}
+#tap>span:last-child{font-weight:800;font-size:18px;color:#cfc6ff;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
 #sets{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(3,2,8,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #sets .panel{max-width:440px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid var(--edge)}
@@ -84,6 +88,7 @@ h1,h2,h3{font-family:Cinzel,serif;margin:0;line-height:1.08;text-wrap:balance}
   <div class="mini" aria-hidden="true" style="animation-delay:-4s"></div>
   <div class="mini" aria-hidden="true" style="width:34px;animation-duration:38s;animation-delay:-20s"></div>
   <button class="ico" id="setB" aria-label="Paramètres"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button id="tap" class="hide" aria-label="Toucher pour commencer"><span class="float" style="display:block;width:min(40vmin,260px);margin:0 auto"><span class="fly" style="display:block"><span class="w l"></span><span class="w r"></span></span></span><b class="glow">Butterfly Theory</b><span>Touche l'écran pour commencer</span></button>
   <div id="sets" class="hide" role="dialog" aria-modal="true" aria-labelledby="setT"><div class="panel">
     <h2 class="glow h2" id="setT">Paramètres</h2>
     <div class="srow"><span><b>Musique de fond</b><small>Joue en boucle pendant le jeu</small></span><button class="sw" id="swM" role="switch" aria-checked="true" aria-label="Musique de fond"></button></div>
@@ -558,13 +563,19 @@ const AP={music:true,mvol:.45,sfx:store.get('ep-mute')!=='1',svol:.8};try{Object
 const saveAP=()=>store.set('ep-audio',JSON.stringify(AP));
 const actx=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume?.();return ac};
 const music=new Audio('music.mp3');music.loop=true;music.preload='auto';let mGain=null,audioOn=false;
-function applyMusic(){
-  if(!mGain&&/^https?:$/.test(location.protocol)){try{const src=actx().createMediaElementSource(music);mGain=ac.createGain();src.connect(mGain).connect(ac.destination)}catch{}}
-  if(mGain)mGain.gain.value=AP.mvol;else music.volume=Math.min(1,AP.mvol);
-  if(AP.music&&audioOn&&AP.mvol>0)music.play().catch(()=>{});else music.pause()}
-function unlock(){if(audioOn)return;audioOn=true;applyMusic();removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock)}
-addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)music.pause();else applyMusic()});
+// iPhone/iPad ignorent le volume d'un <audio> : on passe alors par Web Audio
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function setVol(){if(mGain)mGain.gain.value=AP.mvol;else music.volume=Math.min(1,AP.mvol)}
+function applyMusic(fromGesture){
+  if(IOS&&fromGesture&&!mGain&&/^https?:$/.test(location.protocol)){try{const src=actx().createMediaElementSource(music);mGain=ac.createGain();src.connect(mGain).connect(ac.destination)}catch{}}
+  setVol();
+  if(AP.music&&AP.mvol>0)return music.play().then(()=>{audioOn=true;$('#tap').classList.add('hide')}).catch(e=>{if(e&&e.name==='NotAllowedError'&&AP.music)$('#tap').classList.remove('hide')});
+  music.pause();$('#tap').classList.add('hide');return Promise.resolve()}
+// Dès l'ouverture : on essaie de lancer la musique. Si le navigateur refuse, un écran « Touche pour commencer » apparaît.
+applyMusic(false);
+function kick(){if(ac)ac.resume?.();if(AP.music&&music.paused)applyMusic(true)}
+for(const ev of ['pointerdown','click','touchend','keydown'])addEventListener(ev,kick,{passive:true});
+$('#tap').addEventListener('click',()=>{actx();applyMusic(true)});
 function syncSets(){$('#swM').setAttribute('aria-checked',AP.music);$('#swS').setAttribute('aria-checked',AP.sfx);
   $('#volM').value=Math.round(AP.mvol*100);$('#volMv').textContent=Math.round(AP.mvol*100)+' %';$('#volS').value=Math.round(AP.svol*100);$('#volSv').textContent=Math.round(AP.svol*100)+' %';
   $('#volMw').classList.toggle('off',!AP.music);$('#volSw').classList.toggle('off',!AP.sfx)}
@@ -573,9 +584,9 @@ $('#setB').onclick=()=>{syncSets();$('#sets').classList.remove('hide');$('#swM')
 const closeSets=()=>{$('#sets').classList.add('hide');$('#setB').focus()};
 $('#setClose').onclick=closeSets;$('#sets').addEventListener('click',e=>{if(e.target.id==='sets')closeSets()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sets').classList.contains('hide'))closeSets()});
-$('#swM').onclick=()=>{AP.music=!AP.music;saveAP();syncSets();applyMusic()};
+$('#swM').onclick=()=>{AP.music=!AP.music;saveAP();syncSets();applyMusic(true)};
 $('#swS').onclick=()=>{AP.sfx=!AP.sfx;saveAP();syncSets();sfx('click')};
-$('#volM').oninput=e=>{AP.mvol=e.target.value/100;syncSets();applyMusic()};$('#volM').onchange=saveAP;
+$('#volM').oninput=e=>{AP.mvol=e.target.value/100;syncSets();if(AP.mvol>0&&music.paused&&AP.music)applyMusic(true);else if(AP.mvol===0)music.pause();setVol()};$('#volM').onchange=saveAP;
 $('#volS').oninput=e=>{AP.svol=e.target.value/100;syncSets()};$('#volS').onchange=()=>{saveAP();sfx('correct')};
 function tone(f,st,d,type='sine',v=.12){v*=AP.svol;if(v<=0)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,ac.currentTime+st);g.gain.linearRampToValueAtTime(v,ac.currentTime+st+.015);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+st+d);o.connect(g).connect(ac.destination);o.start(ac.currentTime+st);o.stop(ac.currentTime+st+d+.05)}
 function sfx(k){if(!AP.sfx)return;try{actx();
