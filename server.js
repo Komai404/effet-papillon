@@ -22,7 +22,7 @@ const KEY = process.env.ANTHROPIC_API_KEY || '';
 const MODEL = process.env.MODEL || 'claude-haiku-5-5';
 // IA GRATUITE : Gemini (Google). Clé gratuite sur https://aistudio.google.com (sans carte bancaire).
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash').split(',').map(s => s.trim()).filter(Boolean);
+const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash,gemini-2.5-flash-lite').split(',').map(s => s.trim()).filter(Boolean);
 const HAS_AI = !!(KEY || GEMINI_KEY);
 const DAILY = +process.env.MAX_DAILY_AI_CALLS || 1500;   // plafond d'appels IA par jour (protège ton budget)
 const PER_IP = +process.env.MAX_AI_CALLS_PER_IP || 150;  // par adresse IP et par tranche de 10 minutes
@@ -70,20 +70,28 @@ function parseJSON(t) {
 }
 let geminiOk = 0, claudeOffUntil = 0; // index du modèle Gemini qui marche
 async function askGemini(prompt) {
+  // On essaie chaque modèle Gemini ; s'ils sont tous surchargés (503/429/500), on attend un peu et on refait un tour.
   let last;
-  for (let i = geminiOk; i < GEMINI_MODELS.length; i++) {
-    const r = await fetch(`${process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(GEMINI_MODELS[i])}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 1, maxOutputTokens: 4096 } }),
-      signal: AbortSignal.timeout(45000),
-    });
-    if (r.status === 404) { last = new Error('Gemini : modèle ' + GEMINI_MODELS[i] + ' introuvable'); continue; }
-    if (!r.ok) throw new Error('Gemini ' + r.status + ' ' + (await r.text()).slice(0, 300));
-    geminiOk = i;
-    const j = await r.json();
-    const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
-    return parseJSON(t);
+  for (let round = 0; round < 3; round++) {
+    if (round) await new Promise(r => setTimeout(r, 1200 * round));
+    const order = [...GEMINI_MODELS.slice(geminiOk), ...GEMINI_MODELS.slice(0, geminiOk)];
+    for (const model of order) {
+      let r;
+      try {
+        r = await fetch(`${process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 1, maxOutputTokens: 4096 } }),
+          signal: AbortSignal.timeout(30000),
+        });
+      } catch (e) { last = e; continue; }
+      if ([404, 429, 500, 502, 503, 504].includes(r.status)) { last = new Error('Gemini ' + r.status + ' (' + model + ') ' + (await r.text()).slice(0, 160).replace(/\s+/g, ' ')); continue; }
+      if (!r.ok) throw new Error('Gemini ' + r.status + ' (' + model + ') ' + (await r.text()).slice(0, 300).replace(/\s+/g, ' '));
+      const j = await r.json();
+      const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      try { const out = parseJSON(t); geminiOk = GEMINI_MODELS.indexOf(model); return out; }
+      catch (e) { last = e; continue; }
+    }
   }
   throw last || new Error('Gemini : aucun modèle disponible');
 }
