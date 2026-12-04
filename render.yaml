@@ -7,6 +7,8 @@ services:
     startCommand: node server.js
     healthCheckPath: /healthz
     envVars:
+      - key: GEMINI_API_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: MODEL

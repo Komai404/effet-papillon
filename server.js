@@ -20,6 +20,10 @@ const ALLOWED_ROOT = new Set(['index.html', 'data.js', 'bfly.webp', 'icon.png', 
 const PORT = +process.env.PORT || 3000;
 const KEY = process.env.ANTHROPIC_API_KEY || '';
 const MODEL = process.env.MODEL || 'claude-haiku-5-5';
+// IA GRATUITE : Gemini (Google). Clé gratuite sur https://aistudio.google.com (sans carte bancaire).
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash').split(',').map(s => s.trim()).filter(Boolean);
+const HAS_AI = !!(KEY || GEMINI_KEY);
 const DAILY = +process.env.MAX_DAILY_AI_CALLS || 1500;   // plafond d'appels IA par jour (protège ton budget)
 const PER_IP = +process.env.MAX_AI_CALLS_PER_IP || 150;  // par adresse IP et par tranche de 10 minutes
 const MOCK = process.env.MOCK_AI === '1';                // pour tester sans clé
@@ -59,8 +63,44 @@ function allow(ip) {
 setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 600000)) hits.delete(k); }, 600000).unref();
 
 // ---------- appel à Claude ----------
+function parseJSON(t) {
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('Réponse IA sans JSON');
+  return JSON.parse(t.slice(a, b + 1));
+}
+let geminiOk = 0, claudeOffUntil = 0; // index du modèle Gemini qui marche
+async function askGemini(prompt) {
+  let last;
+  for (let i = geminiOk; i < GEMINI_MODELS.length; i++) {
+    const r = await fetch(`${process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(GEMINI_MODELS[i])}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 1, maxOutputTokens: 4096 } }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (r.status === 404) { last = new Error('Gemini : modèle ' + GEMINI_MODELS[i] + ' introuvable'); continue; }
+    if (!r.ok) throw new Error('Gemini ' + r.status + ' ' + (await r.text()).slice(0, 300));
+    geminiOk = i;
+    const j = await r.json();
+    const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    return parseJSON(t);
+  }
+  throw last || new Error('Gemini : aucun modèle disponible');
+}
 async function askClaude(prompt, max = 800) {
   if (MOCK) return mock(prompt);
+  // Claude d'abord si une clé Anthropic existe ; sinon (ou en cas d'échec) Gemini, gratuit.
+  if (KEY && Date.now() > claudeOffUntil) {
+    try { return await askAnthropic(prompt, max); }
+    catch (e) {
+      if (!GEMINI_KEY) throw e;
+      if (/credit balance|401|403|billing/i.test(e.message)) claudeOffUntil = Date.now() + 3600000; // on réessaie Claude dans 1 h
+      console.error('[erreur] Claude indisponible, passage à Gemini :', e.message.slice(0, 160));
+    }
+  }
+  return askGemini(prompt);
+}
+async function askAnthropic(prompt, max) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' },
@@ -70,9 +110,7 @@ async function askClaude(prompt, max = 800) {
   if (!r.ok) throw new Error('API ' + r.status + ' ' + (await r.text()).slice(0, 300));
   const j = await r.json();
   const t = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a < 0 || b < a) throw new Error('Réponse IA sans JSON');
-  return JSON.parse(t.slice(a, b + 1));
+  return parseJSON(t);
 }
 function mock(p) {
   const id = Math.random().toString(36).slice(2, 6);
@@ -170,11 +208,11 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('x-content-type-options', 'nosniff');
   res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
   try {
-    if (url.pathname === '/api/status') return json(res, 200, { ai: !!KEY || MOCK });
+    if (url.pathname === '/api/status') return json(res, 200, { ai: HAS_AI || MOCK });
     if (url.pathname === '/healthz') return json(res, 200, { ok: true });
     if (url.pathname === '/api/challenge' || url.pathname === '/api/judge') {
       if (req.method !== 'POST') return json(res, 405, { error: 'POST attendu' });
-      if (!KEY && !MOCK) return json(res, 503, { error: 'IA non configurée' });
+      if (!HAS_AI && !MOCK) return json(res, 503, { error: 'IA non configurée' });
       if (!allow(ipOf(req))) return json(res, 429, { error: 'Trop de demandes, réessaie dans quelques minutes.' });
       const body = await readBody(req);
       const out = url.pathname === '/api/challenge' ? await makeChallenge(body) : await judge(body);
@@ -281,5 +319,5 @@ setInterval(() => { for (const c of conns) { if (!c.alive) { c.sock.destroy(); c
 
 server.listen(PORT, () => {
   console.log(`🦋 L'Effet Papillon tourne sur http://localhost:${PORT}`);
-  console.log(KEY ? `IA : activée (modèle ${MODEL}, max ${DAILY} appels/jour)` : MOCK ? 'IA : simulée (MOCK_AI=1)' : 'IA : désactivée (ajoute ANTHROPIC_API_KEY)');
+  console.log(MOCK ? 'IA : simulée (MOCK_AI=1)' : HAS_AI ? `IA : activée (${[KEY && 'Claude ' + MODEL, GEMINI_KEY && 'Gemini gratuit'].filter(Boolean).join(' + ')}, max ${DAILY} appels/jour)` : 'IA : désactivée (ajoute GEMINI_API_KEY, gratuit, ou ANTHROPIC_API_KEY)');
 });

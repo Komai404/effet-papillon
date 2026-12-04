@@ -11,17 +11,19 @@ Il n'y a **rien à installer** sur ton ordinateur : tout se fait dans le navigat
 
 ---
 
-## Étape 1 : la clé IA (Anthropic)
+## Étape 1 : la clé IA GRATUITE (Google Gemini)
 
-> ⚠️ Il faut avoir 18 ans et une carte bancaire. Si ce n'est pas ton cas, fais cette étape avec un parent.
+Pas de carte bancaire, pas de crédits : juste un compte Google.
 
-1. Va sur **https://console.anthropic.com** et crée un compte.
-2. Dans **Billing**, ajoute un petit crédit (quelques euros suffisent pour commencer).
-3. Dans **Limits**, fixe une **limite de dépense mensuelle**. Comme ça, impossible d'avoir une mauvaise surprise.
-4. Dans **API Keys**, clique sur **Create Key** et copie la clé (elle commence par `sk-ant-`).
-   **Ne la montre à personne et ne la mets jamais dans un fichier du jeu.**
+1. Va sur **https://aistudio.google.com/apikey** et connecte-toi avec un compte Google.
+   ⚠️ Google demande d'avoir 18 ans pour utiliser son API : si besoin, fais-le avec un parent (c'est gratuit).
+2. Clique **Create API key** (Créer une clé API), puis copie la clé (elle commence souvent par `AIza`).
+3. Sur Render, ouvre ton service, puis **Environment** → **Add Environment Variable** :
+   nom **`GEMINI_API_KEY`**, valeur : ta clé. Enregistre (**Save changes**).
 
-Le jeu utilise par défaut le modèle `claude-haiku-5-5`, le moins cher. Pour des questions encore meilleures, tu pourras le remplacer par `claude-sonnet-5-5` (plus cher). Les prix sont affichés sur la page *Pricing* d'Anthropic.
+L'offre gratuite de Google a une limite d'utilisation par jour, largement assez pour jouer en famille. Si elle est atteinte, le jeu passe en questions de secours jusqu'au lendemain.
+
+**Facultatif : Claude (payant).** Si un jour tu ajoutes des crédits sur https://console.anthropic.com, mets aussi `ANTHROPIC_API_KEY`. Le site utilisera alors Claude en priorité, et Gemini en secours.
 
 ## Étape 2 : mettre les fichiers sur GitHub
 
