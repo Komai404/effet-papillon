@@ -1,0 +1,12 @@
+{
+  "name": "effet-papillon",
+  "version": "1.0.0",
+  "description": "L'Effet Papillon : jeu éducatif sur les causes et les conséquences, en solo, en famille ou en ligne.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test-sans-cle": "MOCK_AI=1 node server.js"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: effet-papillon
+    runtime: node
+    plan: free
+    buildCommand: echo "Aucune dépendance à installer"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MODEL
+        value: claude-haiku-5-5
+      - key: MAX_DAILY_AI_CALLS
+        value: "1500"
