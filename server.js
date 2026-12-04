@@ -10,7 +10,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const EP = require('./public/data.js');
+// Les fichiers du jeu peuvent être dans public/ ou directement à côté de server.js
+const IN_PUBLIC = fs.existsSync(path.join(__dirname, 'public', 'data.js'));
+const PUB = IN_PUBLIC ? path.join(__dirname, 'public') : __dirname;
+const EP = require(path.join(PUB, 'data.js'));
+const ALLOWED_ROOT = new Set(['index.html', 'data.js', 'bfly.webp', 'icon.png', 'thumb.jpg']);
 
 // ---------- réglages (variables d'environnement) ----------
 const PORT = +process.env.PORT || 3000;
@@ -19,7 +23,6 @@ const MODEL = process.env.MODEL || 'claude-haiku-5-5';
 const DAILY = +process.env.MAX_DAILY_AI_CALLS || 1500;   // plafond d'appels IA par jour (protège ton budget)
 const PER_IP = +process.env.MAX_AI_CALLS_PER_IP || 150;  // par adresse IP et par tranche de 10 minutes
 const MOCK = process.env.MOCK_AI === '1';                // pour tester sans clé
-const PUB = path.join(__dirname, 'public');
 const DATA = path.join(__dirname, 'data');
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -181,6 +184,7 @@ const server = http.createServer(async (req, res) => {
     let p = decodeURIComponent(url.pathname); if (p === '/' || p === '') p = '/index.html';
     const file = path.normalize(path.join(PUB, p));
     if (!file.startsWith(PUB + path.sep)) return json(res, 403, { error: 'Interdit' });
+    if (!IN_PUBLIC && !ALLOWED_ROOT.has(path.relative(PUB, file))) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Page introuvable'); }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Page introuvable'); }
       const ext = path.extname(file);
