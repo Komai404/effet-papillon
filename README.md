@@ -1,6 +1,6 @@
-# 🦋 L'Effet Papillon : mettre le site en ligne
+# 🦋 Butterfly Theory : mettre le site en ligne
 
-Ce dossier contient tout le site : le jeu (dossier `public/`) et son petit serveur (`server.js`).
+Ce dépôt contient tout le site : le jeu (`index.html`, `data.js`, `music.mp3`…) et son petit serveur (`server.js`), tous à la racine.
 Le serveur fait trois choses :
 
 - il affiche le jeu ;

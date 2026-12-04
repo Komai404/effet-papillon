@@ -270,6 +270,7 @@ input:focus,textarea:focus{border-color:#8f6bff;outline:0;box-shadow:0 0 0 3px r
       <p class="ask" id="ask"></p>
       <h2 class="target glow" id="target"></h2>
       <p class="ctx" id="ctx"></p>
+      <p class="hintb hide" id="offNote" style="margin:0 0 12px"><b>Question de secours :</b> l'IA ne répond pas en ce moment (crédits épuisés ou clé non valable). Il n'y a que quelques questions de secours, et elles ne collent pas toujours à tes thèmes.</p>
       <div class="path"><div class="nd" id="nL"></div><div class="lk"><div class="fly"><div class="w l"></div><div class="w r"></div></div></div><div class="nd t" id="nR"></div></div>
       <p class="rule" id="rule"></p>
       <label class="lab" for="ans" id="ansLab" style="display:block;margin-top:0"></label>
@@ -482,20 +483,48 @@ const EXAMPLES=[
  ['Les loups et les rivières',["1995 : des loups reviennent à Yellowstone","Les cerfs évitent certains endroits","Les arbres repoussent au bord de l'eau","Les rivières et les animaux changent"]],
  ['Un papillon dans la machine',["1947 : un insecte bloque un ordinateur","L'équipe le colle dans son carnet","Le mot « bug » se répand en informatique"]]];
 // Défis de secours (sans IA)
-const BANK_C=[[0,"le pain",["ble","agricult","farine","feu","levure","moulin","cereale","four"],"Tout commence dans un champ.","la culture du blé"],
- [0,"les voitures",["roue","petrole","moteur","essence","acier","fer","vapeur"],"Une forme ronde, très ancienne.","l'invention de la roue"],
- [0,"le cinéma",["photo","lumiere","camera","pellicule","electric"],"Il a d'abord fallu fixer une image.","l'invention de la photographie"],
- [1,"Internet",["electric","ordinateur","transistor","arpanet","armee","telephone","cable"],"Un réseau militaire américain des années 60.","le réseau ARPANET"],
- [1,"les avions",["moteur","petrole","wright","montgolfi","oiseau","planeur"],"Deux frères vendeurs de vélos.","les frères Wright"],
- [2,"la pénicilline",["fleming","vacance","moisissure","champignon","petri"],"Un savant parti en vacances sans ranger.","les boîtes oubliées par Fleming"],
- [2,"le four à micro-ondes",["radar","magnetron","chocolat","spencer"],"Une barre chocolatée qui fond.","les recherches sur le radar"],
- [3,"la Première Guerre mondiale",["sarajevo","ferdinand","princip","chauffeur","attentat","alliance"],"Un mauvais virage en 1914.","l'attentat de Sarajevo"],
- [4,"le roman Frankenstein",["tambora","volcan","eruption","annee sans ete","pluie","byron"],"Un été 1816 pluvieux.","l'éruption du Tambora"]];
-const BANK_Q=[[0,"la roue","la roue n'avait jamais été inventée","Inventée il y a environ 5 500 ans, elle sert aux chariots, aux moulins, aux engrenages…","il n'y aurait ni voitures ni vélos"],
- [0,"l'électricité","on n'avait jamais appris à utiliser l'électricité","Maîtrisée au XIXe siècle, elle alimente la lumière, les machines et les écrans.","pas d'ordinateurs ni de téléphones"],
- [1,"l'imprimerie","Gutenberg n'avait jamais inventé l'imprimerie","Vers 1450, l'imprimerie permet de fabriquer des livres en grand nombre.","les livres seraient restés rares et chers"],
- [2,"la pénicilline","la pénicilline n'avait jamais été découverte","Antibiotique découvert en 1928 par Fleming, il a sauvé des millions de vies au XXe siècle.","beaucoup plus de gens mourraient de simples infections"],
- [4,"l'éruption du Tambora","le volcan Tambora n'était pas entré en éruption en 1815","La plus grosse éruption des temps modernes a refroidi le climat mondial en 1816.","Mary Shelley n'aurait peut-être pas écrit Frankenstein"]];
+// [niveau, thème, conséquence, mots-clés acceptés, indice, bonne réponse]
+const BANK_C=[
+ [0,'food',"le pain",["ble","agricult","farine","feu","levure","moulin","cereale","four"],"Tout commence dans un champ.","la culture du blé"],
+ [0,'inventions',"les voitures",["roue","petrole","moteur","essence","acier","fer","vapeur"],"Une forme ronde, très ancienne.","l'invention de la roue"],
+ [0,'films',"le cinéma",["photo","lumiere","camera","pellicule","electric"],"Il a d'abord fallu fixer une image.","l'invention de la photographie"],
+ [1,'films',"le cinéma parlant",["son","phonographe","micro","enregistr","edison","electric","disque"],"Il fallait savoir garder un son pour le rejouer.","l'enregistrement du son"],
+ [2,'films',"les films Pixar",["jobs","lucasfilm","lucas","ordinateur","synthese","3d","informatique"],"Un célèbre patron d'Apple a racheté un petit studio en 1986.","le rachat du studio par Steve Jobs à Lucasfilm"],
+ [1,'series',"les séries sur Netflix",["internet","streaming","dvd","fibre","haut debit","poste","location"],"Avant, l'entreprise envoyait des DVD par la poste.","Internet à haut débit"],
+ [2,'series',"les Simpson",["groening","life in hell","bande dessinee","bd","ullman","dessin"],"Son créateur dessinait déjà une BD avec des lapins.","la BD Life in Hell de Matt Groening"],
+ [1,'series',"les dessins animés à la télé",["television","tele","dessin","animation","cinema","electric"],"Il fallait un écran dans chaque maison.","l'invention de la télévision"],
+ [0,'jeux',"Pokémon",["insecte","collection","tajiri","game boy","cable","echange"],"Son créateur adorait attraper des petites bêtes.","la passion de Satoshi Tajiri pour les insectes"],
+ [1,'jeux',"les jeux vidéo",["ordinateur","electric","transistor","ecran","television","pong","oscilloscope"],"Il fallait d'abord des machines qui calculent.","l'invention de l'ordinateur"],
+ [2,'musique',"le rap",["jamaique","sound system","funk","block party","bronx","kool herc","disco","platine","vinyle"],"Des fêtes de quartier à New York dans les années 70.","les block parties de DJ Kool Herc dans le Bronx"],
+ [1,'sport',"le basket",["naismith","hiver","gymnase","panier","peche","ymca"],"Un professeur voulait occuper ses élèves en hiver.","un professeur qui cherchait un sport d'intérieur"],
+ [1,'espace',"les premiers pas sur la Lune",["fusee","guerre froide","spoutnik","urss","course","apollo","von braun","v2"],"Une course entre deux grandes puissances.","le lancement de Spoutnik par l'URSS"],
+ [3,'nature',"les millions de lapins en Australie",["24","austin","chasse","colon","angleterre","relache"],"Quelques lapins relâchés pour la chasse en 1859.","les 24 lapins relâchés par Thomas Austin"],
+ [1,'food',"le chocolat en Europe",["amerique","azteque","maya","cacao","colomb","cortes","espagnol","conquistador"],"Une boisson amère venue d'un autre continent.","la découverte du cacao chez les Aztèques"],
+ [1,'tech',"Internet",["electric","ordinateur","transistor","arpanet","armee","telephone","cable"],"Un réseau militaire américain des années 60.","le réseau ARPANET"],
+ [2,'tech',"le mot « bug » en informatique",["mite","papillon","insecte","hopper","ordinateur"],"Une petite bête coincée dans une machine en 1947.","un insecte coincé dans un ordinateur"],
+ [1,'inventions',"les avions",["moteur","petrole","wright","montgolfi","oiseau","planeur"],"Deux frères vendeurs de vélos.","les frères Wright"],
+ [2,'sante',"la pénicilline",["fleming","vacance","moisissure","champignon","petri"],"Un savant parti en vacances sans ranger.","les boîtes oubliées par Fleming"],
+ [2,'inventions',"le four à micro-ondes",["radar","magnetron","chocolat","spencer"],"Une barre chocolatée qui fond.","les recherches sur le radar"],
+ [2,'sciences',"les rayons X",["rontgen","roentgen","cathod","crookes","ecran","hasard"],"Un écran qui brille dans le noir, par hasard.","les expériences de Röntgen"],
+ [3,'histoire',"la Première Guerre mondiale",["sarajevo","ferdinand","princip","chauffeur","attentat","alliance"],"Un mauvais virage en 1914.","l'attentat de Sarajevo"],
+ [3,'histoire',"le voyage de Christophe Colomb en 1492",["constantinople","ottoman","epice","route","caravelle","boussole"],"Une ville tombée en 1453.","la prise de Constantinople"],
+ [4,'art',"le roman Frankenstein",["tambora","volcan","eruption","annee sans ete","pluie","byron"],"Un été 1816 pluvieux.","l'éruption du Tambora"]];
+// [niveau, thème, événement, hypothèse « Et si… », contexte, conséquence possible]
+const BANK_Q=[
+ [0,'inventions',"la roue","la roue n'avait jamais été inventée","Inventée il y a environ 5 500 ans, elle sert aux chariots, aux moulins, aux engrenages…","il n'y aurait ni voitures ni vélos"],
+ [0,'sciences',"l'électricité","on n'avait jamais appris à utiliser l'électricité","Maîtrisée au XIXe siècle, elle alimente la lumière, les machines et les écrans.","pas d'ordinateurs ni de téléphones"],
+ [1,'histoire',"l'imprimerie","Gutenberg n'avait jamais inventé l'imprimerie","Vers 1450, l'imprimerie permet de fabriquer des livres en grand nombre.","les livres seraient restés rares et chers"],
+ [2,'sante',"la pénicilline","la pénicilline n'avait jamais été découverte","Antibiotique découvert en 1928 par Fleming, il a sauvé des millions de vies au XXe siècle.","beaucoup plus de gens mourraient de simples infections"],
+ [0,'films',"Mickey Mouse","Walt Disney n'avait jamais dessiné Mickey Mouse","Créée en 1928, la souris a fait connaître le studio Disney dans le monde entier.","pas de parcs Disneyland"],
+ [1,'series',"la télévision","la télévision n'avait jamais été inventée","Mise au point dans les années 1920-1930, elle est arrivée dans presque toutes les maisons.","pas de séries ni de dessins animés à la télé"],
+ [1,'jeux',"la Game Boy","la Game Boy n'était jamais sortie","Console portable de Nintendo sortie en 1989, vendue à des dizaines de millions d'exemplaires.","Pokémon n'aurait pas eu de console pour naître"],
+ [1,'musique',"l'enregistrement du son","on n'avait jamais su enregistrer le son","Le phonographe d'Edison, en 1877, enregistre le son pour la première fois.","on ne pourrait écouter de la musique qu'en concert"],
+ [1,'sport',"les Jeux olympiques modernes","les Jeux olympiques n'avaient jamais été recréés","Pierre de Coubertin les relance en 1896 à Athènes.","pas de grande compétition mondiale tous les 4 ans"],
+ [2,'espace',"la lunette astronomique","Galilée n'avait jamais pointé sa lunette vers le ciel","En 1609-1610, Galilée observe les montagnes de la Lune et les lunes de Jupiter.","on aurait cru plus longtemps que tout tourne autour de la Terre"],
+ [0,'nature',"le chien","le loup n'était jamais devenu le chien","Il y a plus de 15 000 ans, des loups se sont rapprochés des humains : c'est le premier animal domestiqué.","pas de chiens de berger ni de chiens guides"],
+ [1,'food',"la pomme de terre","la pomme de terre n'était jamais arrivée en Europe","Venue d'Amérique du Sud au XVIe siècle, elle a nourri l'Europe pendant des siècles.","pas de frites !"],
+ [1,'tech',"Internet","Internet n'avait jamais été créé","Réseau mondial né d'un projet militaire américain dans les années 1960-1970.","pas de jeux en ligne ni de réseaux sociaux"],
+ [4,'nature',"l'éruption du Tambora","le volcan Tambora n'était pas entré en éruption en 1815","La plus grosse éruption des temps modernes a refroidi le climat mondial en 1816.","Mary Shelley n'aurait peut-être pas écrit Frankenstein"]];
 
 const S={ctx:null,cfg:{mode:'cause',aud:0,lv:1,th:[],nb:5,time:0,hints:true},names:['Joueur 1','Joueur 2'],players:[],round:0,turn:0,ch:null,hintUsed:false,tLeft:0,tTot:0,timer:null,busy:false,answers:[],on:null,hst:null};
 try{Object.assign(S.cfg,JSON.parse(store.get('ep-cfg')||'{}'))}catch{}
@@ -625,11 +654,11 @@ async function makeChallenge(){
     }catch{}
   }
   // secours hors-ligne
-  const B=m==='cause'?BANK_C:BANK_Q;
-  let pool=B.filter(b=>!isSeen(b[1]));if(!pool.length)pool=B;
-  pool.sort((a,b)=>Math.abs(a[0]-c.lv)-Math.abs(b[0]-c.lv));const b=rnd(pool.slice(0,3));markSeen(b[1]);
-  return m==='cause'?{m,key:b[1],node:b[1],big:b[1]+' ?',ctx:'',ind:b[3],ex:b[4],ok:b[2],an:'',th:'',lv:c.lv,off:1}
-    :{m,key:b[1],node:b[1],big:b[2]+' ?',hyp:b[2],ctx:b[3],ind:'',ex:b[4],an:'',th:'',lv:c.lv,off:1};
+  const B=m==='cause'?BANK_C:BANK_Q,inTh=x=>!c.th.length||c.th.includes(x[1]);
+  let pool=B.filter(x=>inTh(x)&&!isSeen(x[2]));if(!pool.length)pool=B.filter(x=>!isSeen(x[2]));if(!pool.length)pool=B.filter(inTh);if(!pool.length)pool=B;
+  pool.sort((x,y)=>Math.abs(x[0]-c.lv)-Math.abs(y[0]-c.lv));const b=rnd(pool.slice(0,3));markSeen(b[2]);const thn=THEMES.find(t=>t.k===b[1])?.n||'';
+  return m==='cause'?{m,key:b[2],node:b[2],big:b[2]+' ?',ctx:'',ind:b[4],ex:b[5],ok:b[3],an:'',th:thn,lv:c.lv,off:1}
+    :{m,key:b[2],node:b[2],big:b[3]+' ?',hyp:b[3],ctx:b[4],ind:'',ex:b[5],an:'',th:thn,lv:c.lv,off:1};
 }
 
 // ---- arbitrage ----
@@ -667,7 +696,7 @@ function renderPlay(ch,streak){
   $('#modeTag').textContent=ch.m==='cause'?'Trouve la cause':'Conséquences';$('#modeTag').classList.remove('hide');
   $('#combo').textContent=streak>=1?`Série de ${streak} · combo ×${mult(streak+1)}`:'';
   $('#ask').textContent=ch.m==='cause'?"Sans quoi n'y aurait-il jamais eu…":'Et si…';
-  $('#target').textContent=ch.big;$('#ctx').textContent=ch.ctx||'';$('#ctx').classList.toggle('hide',!ch.ctx);
+  $('#target').textContent=ch.big;$('#ctx').textContent=ch.ctx||'';$('#ctx').classList.toggle('hide',!ch.ctx);$('#offNote').classList.toggle('hide',!ch.off);
   const L=$('#nL'),Rn=$('#nR');
   if(ch.m==='cause'){L.className='nd';L.textContent='ta cause ?';Rn.className='nd t';Rn.textContent=ch.node;$('#ansLab').textContent='Ta réponse : « Sans… »';$('#ans').placeholder="ex : l'invention de l'électricité"}
   else{L.className='nd gone';L.textContent=ch.node;Rn.className='nd t';Rn.textContent='ta conséquence ?';$('#ansLab').textContent='Ta réponse : « Alors… »';$('#ans').placeholder="ex : beaucoup plus de gens tomberaient malades"}
@@ -811,7 +840,7 @@ async function hostNext(){
   S.myAns=null;S.ch=null;S.ph='gen';pub({ph:'gen',r:S.round,nb:S.cfg.nb,sc:scores()});showPlayLoading();
   const ch=await makeChallenge();if(S.ctx!=='host')return;S.ch=ch;
   const tt=timeFor();S.hostEnd=tt>0?Date.now()+tt*1000:0;S.ph='play';
-  pub({ph:'play',r:S.round,nb:S.cfg.nb,tt,tl:tt,done:[],ch:{m:ch.m,big:ch.big,node:ch.node,hyp:ch.hyp,ctx:ch.ctx,ind:S.cfg.hints?ch.ind:'',th:ch.th,lv:ch.lv},sc:scores()});
+  pub({ph:'play',r:S.round,nb:S.cfg.nb,tt,tl:tt,done:[],ch:{m:ch.m,big:ch.big,node:ch.node,hyp:ch.hyp,ctx:ch.ctx,ind:S.cfg.hints?ch.ind:'',th:ch.th,lv:ch.lv,off:ch.off?1:0},sc:scores()});
   renderPlay(ch,S.players[0].streak);runTimer(tt);
   clearInterval(S.htick);S.htick=setInterval(hostTick,1000);
 }
@@ -864,7 +893,7 @@ function clientState(st){
   if(st.ph==='lobby'){if(S.cph!=='lobby'){S.cph='lobby';show('s-lobby')}renderLobby();return}
   if(st.ph==='gen'){if(S.cph!=='gen'+r){S.cph='gen'+r;S.round=r;showPlayLoading()}return}
   if(st.ph==='play'&&st.ch){S.round=r;
-    if(S.cph!=='play'+r){S.cph='play'+r;const c=st.ch;S.ch={m:c.m==='csq'?'csq':'cause',big:cut(c.big,150),node:cut(c.node,100),hyp:cut(c.hyp,150),ctx:cut(c.ctx,300),ind:cut(c.ind,200),th:cut(c.th,40),lv:Math.max(0,Math.min(4,+c.lv||0))};
+    if(S.cph!=='play'+r){S.cph='play'+r;const c=st.ch;S.ch={m:c.m==='csq'?'csq':'cause',big:cut(c.big,150),node:cut(c.node,100),hyp:cut(c.hyp,150),ctx:cut(c.ctx,300),ind:cut(c.ind,200),th:cut(c.th,40),lv:Math.max(0,Math.min(4,+c.lv||0)),off:c.off?1:0};
       R.presence({ans:null}).catch(()=>{});renderPlay(S.ch,0);runTimer(+st.tt>0?+st.tl:-1)}
     else if(+st.tt>0&&!S.busy&&Math.abs(S.tLeft-st.tl)>1.5)S.tLeft=+st.tl;
     hud();return}
