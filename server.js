@@ -145,7 +145,14 @@ ${A.g}
 Difficulté : ${L.n} — ${L.g}.
 Thème imposé : ${th.n}, plus précisément : ${sub}. (graine aléatoire : ${crypto.randomBytes(3).toString('hex')})
 Sujets DÉJÀ UTILISÉS, strictement interdits, ni identiques ni presque identiques : ${forb || 'aucun'}.${warn}
-Choisis un sujet original, pas forcément le plus célèbre du thème. Le fait doit être réel et vérifiable. Écris en français.`;
+Choisis un sujet original, pas forcément le plus célèbre du thème. Le fait doit être réel et vérifiable. Écris en français.
+EXIGENCES DE QUALITÉ (très important) :
+- Le sujet est PRÉCIS et NOMMÉ : une invention précise, une œuvre précise (titre exact), un personnage ou un objet précis, un événement daté, une découverte précise. Jamais une catégorie vague.
+  Bons exemples : « le Velcro », « Super Mario », « le film Toy Story (1995) », « la série Les Simpson », « le premier vaccin contre la rage », « la chute du mur de Berlin ».
+  Mauvais exemples (INTERDITS) : « les dessins animés », « le dessin animé en images par exemple », « la musique », « les jeux », « la technologie moderne ».
+- Le sujet fait 2 à 8 mots, sans « par exemple », sans « etc. », sans parenthèse d'explication (sauf une année).
+- Le lien de cause à effet attendu est réel, connu des historiens, et une personne de ce public peut le trouver.
+- Même pour un public d'enfants, reste précis : simple ne veut pas dire flou.`;
     const prompt = m === 'cause' ? head + `
 MODE « Trouve la cause » : le joueur reçoit une CONSÉQUENCE et doit trouver une CAUSE sans laquelle elle n'aurait jamais existé.
 Réponds UNIQUEMENT en JSON : {"cible":"la conséquence, courte, avec article (ex : le téléphone)","contexte":"1 à 2 phrases qui présentent la conséquence sans donner la réponse","indice":"une piste qui aide sans donner la réponse","exemple":"une bonne cause possible, courte","anecdote":"un fait étonnant et vrai lié au sujet, 1 à 2 phrases"}`
@@ -155,12 +162,23 @@ Réponds UNIQUEMENT en JSON : {"evenement":"nom court (ex : la pénicilline)","h
     const v = await askClaude(prompt, 700);
     const key = m === 'cause' ? v?.cible : v?.evenement;
     if (typeof key !== 'string' || !key.trim() || (m === 'csq' && typeof v.hypothese !== 'string')) continue;
+    if (tooVague(key) || (m === 'csq' && /par exemple|etc\./i.test(v.hypothese))) { warn = `\nATTENTION : « ${cut(key, 80)} » est trop vague. Donne un sujet précis et nommé.`; continue; }
     if (isSeen(key, extra) && tries < 2) { warn = `\nATTENTION : « ${cut(key, 80)} » est déjà utilisé, choisis autre chose.`; continue; }
     markSeen(key);
     const base = { m, key: cut(key, 120), node: cut(key, 90), ctx: cut(v.contexte, 260), ind: cut(v.indice, 180), ex: cut(v.exemple, 140), an: cut(v.anecdote, 240), th: th.n, lv };
     return m === 'cause' ? { ...base, big: cut(key, 110) + ' ?' } : { ...base, big: cut(v.hypothese, 140) + ' ?', hyp: cut(v.hypothese, 140) };
   }
   throw new Error('Pas de défi valide');
+}
+
+function tooVague(k) {
+  const n = EP.norm(k);
+  if (/par exemple|etc|quelque chose|en general|de nos jours|aujourd hui/.test(n)) return true;
+  const w = n.split(' ').filter(Boolean);
+  if (w.length > 12 || k.length > 90) return true;
+  // une catégorie toute seule (« les dessins animés », « la musique »…)
+  const generic = /^(les?|la|l|des) ?(dessins? animes?|films?|series?|jeux( video)?|musiques?|sports?|inventions?|technologies?|sciences?|animaux|livres?|histoires?|maladies?|aliments?|nourriture)$/;
+  return generic.test(n);
 }
 
 // ---------- arbitrage d'une réponse ----------
